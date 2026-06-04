@@ -1,0 +1,14 @@
+---
+name: Hello World Addon
+description: A basic addon that logs "Hello World"
+version: 1.0.0
+slug: hello-world-addon
+init: false
+arch:
+  - aarch64
+  - amd64
+  - armhf
+  - armv7
+  - i386
+startup: application
+boot: auto

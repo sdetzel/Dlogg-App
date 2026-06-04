@@ -1,0 +1,6 @@
+---
+name: Hello World Addons Repository
+url: https://github.com/your-username/dlogg-addon_test
+maintainer: Your Name <your-email@example.com>
+codeowners:
+  - your-username
