@@ -1,8 +1,9 @@
 ARG BUILD_FROM=alpine:latest
 FROM ${BUILD_FROM}
 
-# Install Python 3 and pip
+# Install Python 3, pip, and required Python packages
 RUN apk add --no-cache python3 py3-pip
+RUN pip3 install --no-cache-dir pyserial paho-mqtt
 
 # Set working directory
 WORKDIR /app

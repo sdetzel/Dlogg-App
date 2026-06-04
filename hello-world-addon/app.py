@@ -4,14 +4,16 @@ Hello World Addon for Home Assistant
 Logs a message to stdout which appears in the Home Assistant logs
 """
 
-import sys
-import logging
-from datetime import datetime
-import os
 import json
-import time
 import logging
-import pyserial
+import os
+import signal
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+import serial
 import paho.mqtt.client as mqtt
 
 # Configure logging
