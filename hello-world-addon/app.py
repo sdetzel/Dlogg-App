@@ -11,16 +11,10 @@ import signal
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 
 import serial
-
-SERIAL_PORT = os.getenv("SERIAL_PORT") or os.getenv(
-    "serial_port",
-    "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART-if00-port0",
-)
-SERIAL_BAUDRATE = int(
-    os.getenv("SERIAL_BAUDRATE") or os.getenv("serial_baudrate", "115200")
-)
+import paho.mqtt.client as mqtt
 
 # Configure logging
 logging.basicConfig(
@@ -29,6 +23,66 @@ logging.basicConfig(
     stream=sys.stdout,
 )
 logger = logging.getLogger(__name__)
+
+OPTIONS_PATH = Path("/data/options.json")
+
+
+def load_options():
+    if not OPTIONS_PATH.is_file():
+        return {}
+
+    try:
+        return json.loads(OPTIONS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("Unable to read options file %s: %s", OPTIONS_PATH, exc)
+        return {}
+
+
+OPTIONS = load_options()
+
+
+def get_option(name, default=None):
+    if name in OPTIONS:
+        return OPTIONS[name]
+
+    env_name = name.upper()
+    if env_name in os.environ:
+        return os.environ[env_name]
+    if name in os.environ:
+        return os.environ[name]
+
+    return default
+
+
+def parse_int(value, default):
+    if isinstance(value, int):
+        return value
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def parse_bool(value, default=False):
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+MQTT_HOST = get_option("mqtt_host", "core-mosquitto")
+MQTT_PORT = parse_int(get_option("mqtt_port", 1883), 1883)
+MQTT_USER = get_option("mqtt_user", "")
+MQTT_PASSWORD = get_option("mqtt_password", "")
+MQTT_TOPIC = get_option("mqtt_topic", "dlogg/state")
+MQTT_RETAIN = parse_bool(get_option("mqtt_retain", True), True)
+
+SERIAL_PORT = get_option(
+    "serial_port",
+    "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART-if00-port0",
+)
+SERIAL_BAUDRATE = parse_int(get_option("serial_baudrate", 115200), 115200)
 
 running = True
 
@@ -97,17 +151,49 @@ def read_dlogg():
         }
 
 
+def connect_mqtt():
+    logger.info("Connecting MQTT to %s:%s", MQTT_HOST, MQTT_PORT)
+    client = mqtt.Client()
+    if MQTT_USER or MQTT_PASSWORD:
+        client.username_pw_set(MQTT_USER, MQTT_PASSWORD)
+
+    while running:
+        try:
+            client.connect(MQTT_HOST, MQTT_PORT)
+            client.loop_start()
+            logger.info("MQTT connected to %s:%s", MQTT_HOST, MQTT_PORT)
+            return client
+        except Exception as exc:
+            logger.error("MQTT connect failed: %s", exc)
+            time.sleep(10)
+
+    raise RuntimeError("MQTT connection aborted")
+
+
+def publish_values(client, values):
+    payload = json.dumps(values)
+    result = client.publish(MQTT_TOPIC, payload, retain=MQTT_RETAIN)
+    if result.rc != mqtt.MQTT_ERR_SUCCESS:
+        raise RuntimeError(f"MQTT publish failed with rc={result.rc}")
+    logger.info("Published values to %s: %s", MQTT_TOPIC, payload)
+
+
 def main():
     logger.info("D-Logg addon starting")
     logger.info("Serial port: %s", SERIAL_PORT)
     logger.info("Serial baudrate: %s", SERIAL_BAUDRATE)
+    logger.info("MQTT host: %s", MQTT_HOST)
+    logger.info("MQTT port: %s", MQTT_PORT)
+    logger.info("MQTT topic: %s", MQTT_TOPIC)
+
+    mqtt_client = connect_mqtt()
 
     while running:
         try:
             values = read_dlogg()
-            logger.info("Read values: %s", json.dumps(values))
+            publish_values(mqtt_client, values)
         except Exception as exc:
-            logger.error("Serial read failed: %s", exc)
+            logger.error("Error reading/publishing D-Logg data: %s", exc)
         time.sleep(60)
 
     logger.info("D-Logg addon stopped")
@@ -115,5 +201,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-
-##REMOVE THIS COMMENT
