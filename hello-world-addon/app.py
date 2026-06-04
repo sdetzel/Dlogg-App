@@ -9,6 +9,7 @@ import logging
 import os
 import signal
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -153,28 +154,42 @@ def read_dlogg():
 
 def connect_mqtt():
     logger.info("Connecting MQTT to %s:%s", MQTT_HOST, MQTT_PORT)
-    client = mqtt.Client()
+    client = mqtt.Client(protocol=mqtt.MQTTv311)
     if MQTT_USER or MQTT_PASSWORD:
         client.username_pw_set(MQTT_USER, MQTT_PASSWORD)
+
+    connected_event = threading.Event()
+
+    def on_connect(client_, userdata, flags, rc):
+        if rc == 0:
+            logger.info("MQTT connection established")
+            connected_event.set()
+        else:
+            logger.error("MQTT connect failed with rc=%s", rc)
+
+    client.on_connect = on_connect
+    client.loop_start()
 
     while running:
         try:
             client.connect(MQTT_HOST, MQTT_PORT)
-            client.loop_start()
-            logger.info("MQTT connected to %s:%s", MQTT_HOST, MQTT_PORT)
-            return client
+            break
         except Exception as exc:
             logger.error("MQTT connect failed: %s", exc)
             time.sleep(10)
 
-    raise RuntimeError("MQTT connection aborted")
+    if not connected_event.wait(timeout=30):
+        raise RuntimeError("MQTT connection timed out")
+
+    return client
 
 
 def publish_values(client, values):
     payload = json.dumps(values)
-    result = client.publish(MQTT_TOPIC, payload, retain=MQTT_RETAIN)
-    if result.rc != mqtt.MQTT_ERR_SUCCESS:
-        raise RuntimeError(f"MQTT publish failed with rc={result.rc}")
+    info = client.publish(MQTT_TOPIC, payload, retain=MQTT_RETAIN)
+    info.wait_for_publish(timeout=10)
+    if info.rc != mqtt.MQTT_ERR_SUCCESS:
+        raise RuntimeError(f"MQTT publish failed with rc={info.rc}")
     logger.info("Published values to %s: %s", MQTT_TOPIC, payload)
 
 
