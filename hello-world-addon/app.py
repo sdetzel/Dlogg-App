@@ -11,7 +11,7 @@ import os
 import json
 import time
 import logging
-import serial
+import pyserial
 import paho.mqtt.client as mqtt
 
 # Configure logging
