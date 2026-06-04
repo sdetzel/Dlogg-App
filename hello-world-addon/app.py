@@ -7,6 +7,12 @@ Logs a message to stdout which appears in the Home Assistant logs
 import sys
 import logging
 from datetime import datetime
+import os
+import json
+import time
+import logging
+import serial
+import paho.mqtt.client as mqtt
 
 # Configure logging
 logging.basicConfig(
