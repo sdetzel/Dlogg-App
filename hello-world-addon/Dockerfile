@@ -1,4 +1,4 @@
-ARG BUILD_FROM
+ARG BUILD_FROM=alpine:latest
 FROM ${BUILD_FROM}
 
 # Install Python 3 and pip
