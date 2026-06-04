@@ -1,8 +1,8 @@
 ---
-name: D-Logg Serial Reader
-description: Read D-Logg values from a serial device and log them
+name: Hello World Addon
+description: A basic addon that logs "Hello World"
 version: 1.0.0
-slug: dlogg-serial-reader
+slug: hello-world-addon
 init: false
 arch:
   - aarch64
