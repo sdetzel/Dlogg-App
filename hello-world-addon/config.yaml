@@ -14,4 +14,3 @@ startup: application
 boot: auto
 devices:
   - /dev/serial/by-id/usb-FTDI_FT232R_USB_UART-if00-port0
-privileged: true
