@@ -200,8 +200,8 @@ def publish_values(client, values):
 def publish_discovery(client):
     device = {
         "identifiers": [MQTT_DEVICE_ID],
-        "manufacturer": "D-Logg",
-        "model": "Serial Reader",
+        "manufacturer": "Technische Alternative",
+        "model": "D-LOGG",
         "name": MQTT_DEVICE_NAME,
     }
 

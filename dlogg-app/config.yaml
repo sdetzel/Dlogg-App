@@ -1,7 +1,7 @@
 ---
 name: Dlogg App
 description: Read D-Logg sensor data from serial and publish it over MQTT
-version: 1.0.0
+version: 1.0.1
 slug: dlogg-app
 init: false
 arch:
