@@ -78,6 +78,9 @@ MQTT_USER = get_option("mqtt_user", "")
 MQTT_PASSWORD = get_option("mqtt_password", "")
 MQTT_TOPIC = get_option("mqtt_topic", "dlogg/state")
 MQTT_RETAIN = parse_bool(get_option("mqtt_retain", True), True)
+MQTT_DISCOVERY_PREFIX = get_option("mqtt_discovery_prefix", "homeassistant")
+MQTT_DEVICE_ID = get_option("mqtt_device_id", "dlogg_serial_reader")
+MQTT_DEVICE_NAME = get_option("mqtt_device_name", "D-Logg Serial Reader")
 
 SERIAL_PORT = get_option(
     "serial_port",
@@ -193,6 +196,89 @@ def publish_values(client, values):
     logger.info("Published values to %s: %s", MQTT_TOPIC, payload)
 
 
+def publish_discovery(client):
+    device = {
+        "identifiers": [MQTT_DEVICE_ID],
+        "manufacturer": "D-Logg",
+        "model": "Serial Reader",
+        "name": MQTT_DEVICE_NAME,
+    }
+
+    sensors = [
+        {
+            "key": "temperature_1",
+            "name": "Buffer Top",
+            "device_class": "temperature",
+            "unit": "°C",
+            "template": "{{ value_json.temperature_1 }}",
+        },
+        {
+            "key": "temperature_2",
+            "name": "Buffer Middle",
+            "device_class": "temperature",
+            "unit": "°C",
+            "template": "{{ value_json.temperature_2 }}",
+        },
+        {
+            "key": "temperature_3",
+            "name": "Buffer Bottom",
+            "device_class": "temperature",
+            "unit": "°C",
+            "template": "{{ value_json.temperature_3 }}",
+        },
+        {
+            "key": "temperature_4",
+            "name": "to Collector",
+            "device_class": "temperature",
+            "unit": "°C",
+            "template": "{{ value_json.temperature_4 }}",
+        },
+        {
+            "key": "temperature_5",
+            "name": "from Collector",
+            "device_class": "temperature",
+            "unit": "°C",
+            "template": "{{ value_json.temperature_5 }}",
+        },
+        {
+            "key": "flow_rate",
+            "name": "Collector Flow Rate",
+            "device_class": None,
+            "unit": "L/min",
+            "template": "{{ value_json.flow_rate }}",
+        },
+        {
+            "key": "power",
+            "name": "Solar Thermal Power",
+            "device_class": "power",
+            "unit": "W",
+            "template": "{{ value_json.power }}",
+        },
+    ]
+
+    for sensor in sensors:
+        discovery_topic = (
+            f"{MQTT_DISCOVERY_PREFIX}/sensor/{MQTT_DEVICE_ID}_{sensor['key']}/config"
+        )
+        payload = {
+            "name": sensor["name"],
+            "state_topic": MQTT_TOPIC,
+            "value_template": sensor["template"],
+            "unit_of_measurement": sensor["unit"],
+            "unique_id": f"{MQTT_DEVICE_ID}_{sensor['key']}",
+            "device": device,
+        }
+        if sensor["device_class"]:
+            payload["device_class"] = sensor["device_class"]
+
+        discovery_payload = json.dumps(payload)
+        info = client.publish(discovery_topic, discovery_payload, retain=True)
+        info.wait_for_publish(timeout=10)
+        if info.rc != mqtt.MQTT_ERR_SUCCESS:
+            raise RuntimeError(f"MQTT discovery publish failed for {discovery_topic} rc={info.rc}")
+        logger.info("Published MQTT discovery config to %s: %s", discovery_topic, discovery_payload)
+
+
 def main():
     logger.info("D-Logg addon starting")
     logger.info("Serial port: %s", SERIAL_PORT)
@@ -200,8 +286,11 @@ def main():
     logger.info("MQTT host: %s", MQTT_HOST)
     logger.info("MQTT port: %s", MQTT_PORT)
     logger.info("MQTT topic: %s", MQTT_TOPIC)
+    logger.info("MQTT discovery prefix: %s", MQTT_DISCOVERY_PREFIX)
+    logger.info("MQTT device id: %s", MQTT_DEVICE_ID)
 
     mqtt_client = connect_mqtt()
+    publish_discovery(mqtt_client)
 
     while running:
         try:
@@ -216,7 +305,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-
-
-
-# remove this comment
