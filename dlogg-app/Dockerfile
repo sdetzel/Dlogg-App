@@ -9,7 +9,7 @@ RUN python3 -m venv /app/venv && /app/venv/bin/pip install --no-cache-dir pyseri
 WORKDIR /app
 
 # Copy the Python script
-COPY app.py .
+COPY dlogg2mqtt.py .
 
 # Run the script inside the virtual environment
-CMD ["/app/venv/bin/python", "app.py"]
+CMD ["/app/venv/bin/python", "dlogg2mqtt.py"]

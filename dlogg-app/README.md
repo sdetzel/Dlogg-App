@@ -1,11 +1,13 @@
-# Hello World Addon
+# Dlogg-App
 
-A basic Home Assistant addon that demonstrates the minimal setup required to create an addon.
+A Home Assistant addon that reads D-Logg sensor data over serial and publishes it to MQTT.
 
 ## What this addon does
 
 - Starts a Python application
-- Logs "Hello World" to the Home Assistant logs
+- Reads D-Logg values from a serial adapter
+- Publishes JSON sensor data to MQTT
+- Publishes Home Assistant MQTT discovery configurations
 - Keeps running to maintain the addon state
 
 ## Installation
@@ -19,13 +21,13 @@ A basic Home Assistant addon that demonstrates the minimal setup required to cre
 ## Logs
 
 Once running, you can view the addon logs in the Home Assistant frontend:
-- Settings → Add-ons & Integrations → Add-ons → Hello World Addon → Logs
+- Settings → Add-ons & Integrations → Add-ons → Dlogg-App → Logs
 
 ## Files
 
 - `config.yaml` - Addon configuration
 - `Dockerfile` - Container build instructions
-- `app.py` - Python application
+- `dlogg2mqtt.py` - Python application
 - `README.md` - This file
 
 ## Building locally
@@ -33,6 +35,6 @@ Once running, you can view the addon logs in the Home Assistant frontend:
 To test the addon locally:
 
 ```bash
-docker build -t hello-world-addon --build-arg BUILD_FROM=alpine:latest .
-docker run hello-world-addon
+docker build -t dlogg-app --build-arg BUILD_FROM=alpine:latest .
+docker run dlogg-app
 ```

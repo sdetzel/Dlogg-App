@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 D-Logg serial reader for Home Assistant addon.
-This script reads sensor values from the serial interface and logs them.
+This script reads sensor values from the serial interface and publishes them to MQTT.
+Run this file as dlogg2mqtt.py.
 """
 
 import json
@@ -80,7 +81,7 @@ MQTT_TOPIC = get_option("mqtt_topic", "dlogg/state")
 MQTT_RETAIN = parse_bool(get_option("mqtt_retain", True), True)
 MQTT_DISCOVERY_PREFIX = get_option("mqtt_discovery_prefix", "homeassistant")
 MQTT_DEVICE_ID = get_option("mqtt_device_id", "dlogg_serial_reader")
-MQTT_DEVICE_NAME = get_option("mqtt_device_name", "D-Logg Serial Reader")
+MQTT_DEVICE_NAME = get_option("mqtt_device_name", "Dlogg-App")
 
 SERIAL_PORT = get_option(
     "serial_port",
@@ -280,7 +281,7 @@ def publish_discovery(client):
 
 
 def main():
-    logger.info("D-Logg addon starting")
+    logger.info("Dlogg-App addon starting")
     logger.info("Serial port: %s", SERIAL_PORT)
     logger.info("Serial baudrate: %s", SERIAL_BAUDRATE)
     logger.info("MQTT host: %s", MQTT_HOST)

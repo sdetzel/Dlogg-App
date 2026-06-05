@@ -1,6 +1,6 @@
 ---
-name: Hello World Addons Repository
-url: https://github.com/your-username/dlogg-addon_test
-maintainer: Your Name <your-email@example.com>
+name: Dlogg-App
+url: https://github.com/your-username/Dlogg-App
+maintainer: Samuel Detzel s.detzel@posteo.at
 codeowners:
-  - your-username
+  - sdetzel
