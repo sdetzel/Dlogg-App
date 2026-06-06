@@ -229,14 +229,14 @@ def publish_discovery(client):
         },
         {
             "key": "temperature_4",
-            "name": "to Collector",
+            "name": "from Collector",
             "device_class": "temperature",
             "unit": "°C",
             "template": "{{ value_json.temperature_4 }}",
         },
         {
             "key": "temperature_5",
-            "name": "from Collector",
+            "name": "to Collector",
             "device_class": "temperature",
             "unit": "°C",
             "template": "{{ value_json.temperature_5 }}",
@@ -252,7 +252,7 @@ def publish_discovery(client):
             "key": "power",
             "name": "Solar Thermal Power",
             "device_class": "power",
-            "unit": "W",
+            "unit": "kW",
             "template": "{{ value_json.power }}",
         },
     ]
