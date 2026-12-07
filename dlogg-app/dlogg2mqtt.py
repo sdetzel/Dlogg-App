@@ -27,6 +27,10 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 OPTIONS_PATH = Path("/data/options.json")
+ENERGY_STATE_PATH = Path("/data/dlogg_energy.json")
+HEAT_CAPACITY_WH_PER_LK = 1.07
+POLL_INTERVAL_SECONDS = 60
+MAX_INTEGRATION_INTERVAL_SECONDS = POLL_INTERVAL_SECONDS * 2
 
 
 def load_options():
@@ -156,6 +160,82 @@ def read_dlogg():
         }
 
 
+def load_energy_state():
+    today = datetime.now().astimezone().date().isoformat()
+    default_state = {
+        "date": today,
+        "energy_kwh": 0.0,
+        "last_power_kw": None,
+        "last_timestamp": None,
+    }
+    try:
+        state = json.loads(ENERGY_STATE_PATH.read_text(encoding="utf-8"))
+        if state.get("date") != today:
+            return default_state
+        return {
+            "date": today,
+            "energy_kwh": float(state["energy_kwh"]),
+            "last_power_kw": (
+                float(state["last_power_kw"])
+                if state.get("last_power_kw") is not None else None
+            ),
+            "last_timestamp": (
+                float(state["last_timestamp"])
+                if state.get("last_timestamp") is not None else None
+            ),
+        }
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        if not isinstance(exc, FileNotFoundError):
+            logger.warning("Unable to load energy state %s: %s", ENERGY_STATE_PATH, exc)
+        return default_state
+
+
+def save_energy_state(state):
+    temporary_path = ENERGY_STATE_PATH.with_suffix(".tmp")
+    try:
+        temporary_path.write_text(json.dumps(state), encoding="utf-8")
+        temporary_path.replace(ENERGY_STATE_PATH)
+    except OSError as exc:
+        logger.warning("Unable to save energy state %s: %s", ENERGY_STATE_PATH, exc)
+
+
+def update_daily_energy(values, state):
+    sample_time = datetime.now().astimezone()
+    sample_timestamp = sample_time.timestamp()
+    sample_date = sample_time.date().isoformat()
+    if state["date"] != sample_date:
+        state.update({
+            "date": sample_date,
+            "energy_kwh": 0.0,
+            "last_power_kw": None,
+            "last_timestamp": None,
+        })
+
+    temperature_difference = max(
+        0.0,
+        values["temperature_4"] - values["temperature_5"],
+    )
+    power_kw = (
+        values["flow_rate"]
+        * 60
+        * HEAT_CAPACITY_WH_PER_LK
+        * temperature_difference
+        / 1000
+    )
+
+    previous_timestamp = state["last_timestamp"]
+    if previous_timestamp is not None and state["last_power_kw"] is not None:
+        elapsed_seconds = sample_timestamp - previous_timestamp
+        if 0 < elapsed_seconds <= MAX_INTEGRATION_INTERVAL_SECONDS:
+            average_power_kw = (state["last_power_kw"] + power_kw) / 2
+            state["energy_kwh"] += average_power_kw * elapsed_seconds / 3600
+
+    state["last_power_kw"] = power_kw
+    state["last_timestamp"] = sample_timestamp
+    values["daily_energy_kwh"] = round(state["energy_kwh"], 3)
+    save_energy_state(state)
+
+
 def connect_mqtt():
     logger.info("Connecting MQTT to %s:%s", MQTT_HOST, MQTT_PORT)
     client = mqtt.Client(protocol=mqtt.MQTTv311)
@@ -255,6 +335,14 @@ def publish_discovery(client):
             "unit": "kW",
             "template": "{{ value_json.power }}",
         },
+        {
+            "key": "daily_energy_kwh",
+            "name": "Daily Solar Thermal Energy",
+            "device_class": "energy",
+            "state_class": "total_increasing",
+            "unit": "kWh",
+            "template": "{{ value_json.daily_energy_kwh }}",
+        },
     ]
 
     for sensor in sensors:
@@ -271,6 +359,8 @@ def publish_discovery(client):
         }
         if sensor["device_class"]:
             payload["device_class"] = sensor["device_class"]
+        if sensor.get("state_class"):
+            payload["state_class"] = sensor["state_class"]
 
         discovery_payload = json.dumps(payload)
         info = client.publish(discovery_topic, discovery_payload, retain=True)
@@ -292,14 +382,16 @@ def main():
 
     mqtt_client = connect_mqtt()
     publish_discovery(mqtt_client)
+    energy_state = load_energy_state()
 
     while running:
         try:
             values = read_dlogg()
+            update_daily_energy(values, energy_state)
             publish_values(mqtt_client, values)
         except Exception as exc:
             logger.error("Error reading/publishing D-Logg data: %s", exc)
-        time.sleep(60)
+        time.sleep(POLL_INTERVAL_SECONDS)
 
     logger.info("D-Logg addon stopped")
 
