@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 OPTIONS_PATH = Path("/data/options.json")
 ENERGY_STATE_PATH = Path("/data/dlogg_energy.json")
 HEAT_CAPACITY_WH_PER_LK = 1.07
+ENERGY_CALCULATION_VERSION = 2
 POLL_INTERVAL_SECONDS = 60
 MAX_INTEGRATION_INTERVAL_SECONDS = POLL_INTERVAL_SECONDS * 2
 
@@ -217,7 +218,6 @@ def update_daily_energy(values, state):
     )
     power_kw = (
         values["flow_rate"]
-        * 60
         * HEAT_CAPACITY_WH_PER_LK
         * temperature_difference
         / 1000
@@ -325,7 +325,7 @@ def publish_discovery(client):
             "key": "flow_rate",
             "name": "Collector Flow Rate",
             "device_class": None,
-            "unit": "L/min",
+            "unit": "L/h",
             "template": "{{ value_json.flow_rate }}",
         },
         {
